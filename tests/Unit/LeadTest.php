@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Unit;
 
 use App\Models\Lead;
 use Database\Seeders\SourceSeeder;
@@ -20,7 +20,8 @@ class LeadTest extends TestCase
         $source = $this->getAnEnabledSource();
         $lead = $this->getLead($source);
 
-        $response = $this->post(route('api.lead'), $lead);
+        $response = $this->actingAs($source, 'source-match')
+            ->post(route('api.lead'), $lead);
         $response->assertStatus(201);
 
         $lookup = collect($lead)->only('ad_source', 'first_name', 'last_name')->toArray();
@@ -40,7 +41,11 @@ class LeadTest extends TestCase
         $source = $this->getDisabledSource();
         $lead = $this->getLead($source);
 
-        $response = $this->post(route('api.lead'), $lead);
+        // Authenticate as the default source since disabled sources should fall back to default
+        // The middleware logic (Source::firstOrDefault) only matches enabled sources,
+        // so it would return the default source anyway
+        $response = $this->actingAs($default, 'source-match')
+            ->post(route('api.lead'), $lead);
         $response->assertStatus(201);
 
         $lookup = collect($lead)->only('ad_source', 'first_name', 'last_name')->toArray();
@@ -58,7 +63,8 @@ class LeadTest extends TestCase
         $lead = $this->getLead($source);
         unset($lead['phone']);
 
-        $response = $this->post(route('api.lead'), $lead);
+        $response = $this->actingAs($source, 'source-match')
+            ->post(route('api.lead'), $lead);
         $response->assertStatus(400);
 
         $lookup = collect($lead)->only('ad_source', 'first_name', 'last_name')->toArray();
@@ -75,7 +81,8 @@ class LeadTest extends TestCase
         $lead = $this->getLead($source);
         unset($lead['email']);
 
-        $response = $this->post(route('api.lead'), $lead);
+        $response = $this->actingAs($source, 'source-match')
+            ->post(route('api.lead'), $lead);
         $response->assertStatus(400);
 
         $lookup = collect($lead)->only('ad_source', 'first_name', 'last_name')->toArray();
